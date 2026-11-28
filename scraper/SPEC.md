@@ -23,6 +23,10 @@ v2 rules, in priority order:
 3. **One filter, one normalizer.** `lib/filter.js` and `lib/normalize.js` are
    the only places that decide "is this a student job" and "what does a job row
    look like". Sources must not reimplement them.
+4. **Never publish a fraud post.** `lib/trust.js` screens every listing on the
+   way in. A post demanding payment, identity documents, or card/dropper work is
+   `blocked` and is never written, no matter how well it scores as a student
+   job. Students are exactly who these ads target.
 4. **Parsers are tested against saved fixtures**, so a page-shape change shows
    up as a red test, not as an empty board.
 
@@ -61,6 +65,10 @@ company_logo`.
 - Runs sources concurrently, each wrapped so one crash can't sink the run.
 - Applies `filter.isStudentFriendly` (sources may pre-filter but the orchestrator
   is the authority).
+- Applies `trust.assessTrust` and drops everything `blocked`; the surviving
+  level (`verified` / `unverified` / `community` / `caution`) rides on the job as
+  `job.trust` for logging. `normalize.toRow()` keeps only real columns, so it is
+  never written — the website recomputes it from the row (mirror in index.html).
 - Upserts via `lib/db.js` (batch → per-row fallback → verify), then writes one
   `scraping_logs` row per source **and** one summary row, then evaluates health:
   - any source below `minExpected` → `degraded`
@@ -76,8 +84,9 @@ company_logo`.
   circuit breaker (>40% dead of ≥20 checked → abort, alert).
 - Pass 3: self-heal — recently-deactivated rows that `verify()` says are alive
   come back.
-- Pass 4: garbage sweep — active rows that fail `normalize.validateJob()` or
-  `filter` under current rules get deactivated (bounded per run, reported).
+- Pass 4: garbage sweep — active rows that fail `normalize.validateJob()`,
+  `filter`, or `trust` under current rules get deactivated (bounded per run,
+  reported). Fraud reasons appear as `fraud:<flag>`.
 
 ## Testing
 

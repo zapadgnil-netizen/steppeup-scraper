@@ -22,6 +22,7 @@
 const { createHttp } = require('./lib/http');
 const filter = require('./lib/filter');
 const normalize = require('./lib/normalize');
+const trust = require('./lib/trust');
 const { createDb } = require('./lib/db');
 const { createHealth, notify, writeStepSummary } = require('./lib/health');
 
@@ -67,18 +68,38 @@ async function runSource(src, ctx, health) {
     // The canary is diagnostic, not a gate: a changed page shape might still
     // yield jobs, and we would rather have them plus a warning.
     const { jobs = [], stats = {}, notes = [] } = await src.scrape(ctx);
-    const kept = jobs.filter((j) => {
+    const suitable = jobs.filter((j) => {
       // The orchestrator is the filter authority even if a source pre-filtered.
       const structuredEntry = (j.tags || []).some((t) => /без опыта|noexperience|стажировка|internship/i.test(t));
       return filter.isStudentFriendly(j.title, j.description, j.tags, { structuredEntry });
     });
-    const dropped = jobs.length - kept.length;
+    const dropped = jobs.length - suitable.length;
+
+    // Fraud screen. A post demanding money or documents never reaches the board,
+    // however well it scores as a student job — students are the demographic
+    // these ads are written for. `trust` rides along on the object for logging;
+    // normalize.toRow() keeps only real columns, so it never hits the DB.
+    const kept = [];
+    const blockedFlags = {};
+    for (const j of suitable) {
+      const assessment = trust.assessTrust(j);
+      if (assessment.level === 'blocked') {
+        assessment.flags.forEach((f) => { blockedFlags[f] = (blockedFlags[f] || 0) + 1; });
+        continue;
+      }
+      j.trust = assessment;
+      kept.push(j);
+    }
+    const blocked = suitable.length - kept.length;
+    const byTrust = kept.reduce((acc, j) => { acc[j.trust.level] = (acc[j.trust.level] || 0) + 1; return acc; }, {});
+
     health.source(src.name, {
       found: kept.length, minExpected: src.minExpected, canary,
-      extra: { raw: jobs.length, droppedByFilter: dropped, ms: Date.now() - started, ...stats },
+      extra: { raw: jobs.length, droppedByFilter: dropped, blockedByTrust: blocked, trustFlags: blockedFlags, byTrust, ms: Date.now() - started, ...stats },
     });
     notes.forEach((n) => log(`[${src.name}] note: ${n}`));
-    log(`[${src.name}] ${jobs.length} scraped → ${kept.length} student-suitable (${dropped} dropped) in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+    if (blocked) log(`[${src.name}] fraud screen blocked ${blocked}: ${JSON.stringify(blockedFlags)}`);
+    log(`[${src.name}] ${jobs.length} scraped → ${kept.length} student-suitable (${dropped} dropped, ${blocked} blocked as fraud) in ${((Date.now() - started) / 1000).toFixed(1)}s`);
     return kept;
   } catch (e) {
     health.source(src.name, { found: 0, minExpected: src.minExpected, canary, error: e.message });
@@ -132,6 +153,15 @@ async function main() {
   for (const [name, jobs] of Object.entries(perSource)) log(`  ${name.padEnd(16)} ${String(jobs.length).padStart(4)} jobs`);
   log(`  ${'cross-dupes'.padEnd(16)} ${String(crossDupes).padStart(4)} removed`);
   log(`  ${'TOTAL'.padEnd(16)} ${String(deduped.length).padStart(4)} jobs`);
+
+  const trustTotals = deduped.reduce((acc, j) => {
+    const lvl = (j.trust && j.trust.level) || 'unverified';
+    acc[lvl] = (acc[lvl] || 0) + 1; return acc;
+  }, {});
+  log('\n── Trust ────────────────────────────────');
+  for (const lvl of ['verified', 'unverified', 'community', 'caution']) {
+    if (trustTotals[lvl]) log(`  ${lvl.padEnd(16)} ${String(trustTotals[lvl]).padStart(4)} jobs`);
+  }
 
   if (DRY_RUN) {
     log('\n[DRY RUN] Sample of what would be upserted:');
