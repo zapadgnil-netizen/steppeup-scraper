@@ -3019,6 +3019,15 @@ html.dark .trust-panel-unverified,html.dark .trust-panel-community{background:rg
 html.dark .trust-panel-caution{background:rgba(96,74,28,.42);border-color:rgba(235,208,138,.34)}
 html.dark .trust-panel-note,html.dark .trust-rules li{color:rgba(247,243,233,.76)}
 @media(max-width:620px){.trust-panel{padding:20px 18px;border-radius:20px}}
+/* ── Browse filter chips on small screens ──────────────────────────────────
+   Nine chips wrapped into six stacked rows and pushed the job list off the
+   first screen. One horizontally scrolling row is the pattern the rest of the
+   mobile layout already uses (.rail-grid). */
+@media(max-width:620px){
+  #chip-bar{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+  #chip-bar::-webkit-scrollbar{display:none}
+  #chip-bar .v5chip{flex:0 0 auto;scroll-snap-align:start}
+}
 @media(max-width:780px){.home-feed{padding:30px 14px 54px}.home-intro{padding-bottom:23px}.home-intro-row{align-items:flex-start;flex-direction:column;gap:17px}.home-browse-link{width:100%}.feed-greeting{font-size:clamp(27px,9vw,38px)!important}.feed-sub{font-size:14px!important}.home-feature-section{margin-top:27px}.home-feature-card{grid-template-columns:1fr;gap:22px;padding:23px 20px 20px 25px;border-radius:20px}.home-feature-title{font-size:clamp(23px,7.3vw,31px)}.home-feature-salary{margin-top:24px}.home-feature-dock{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.home-feature-dock .home-feature-detail{grid-column:1/-1;width:100%}.home-feature-dock [data-heart]{grid-column:2;grid-row:1}.home-feature-dock .home-match-chip{justify-self:start}.feed-rail{margin-top:35px!important}.home-feed .rail-grid,.home-support-grid{display:flex!important;gap:11px;overflow-x:auto;padding:2px 14px 8px 0;margin-right:-14px;scroll-snap-type:x mandatory;scrollbar-width:none}.home-feed .rail-grid::-webkit-scrollbar{display:none}.home-feed .rail-grid>.home-job-card{flex:0 0 min(80vw,310px);min-height:220px;scroll-snap-align:start}.home-card-title{font-size:16px}.home-card-salary{font-size:19px}}
 @media(prefers-reduced-motion:reduce){.home-feature-card,.home-job-card,.home-browse-link,.home-feature-detail{transition:none!important}}
 .home-job-card .home-match-chip{min-width:0;padding:5px 8px}.home-job-card .home-match-chip span{display:inline}.home-job-card .home-match-chip::after{display:none}
