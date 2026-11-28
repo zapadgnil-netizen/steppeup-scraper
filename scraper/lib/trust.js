@@ -10,7 +10,11 @@
  *                MLM copy, contact only in a private chat).
  *   community    a student submitted it; nobody has checked the employer.
  *   unverified   real source, but we cannot name a registered employer.
- *   verified     moderated/official board AND an identifiable employer.
+ *   moderated    commercial board with employer accounts, and the employer is
+ *                named. That is all we actually know — hh warns about fake
+ *                employers on its own platform, so this is NOT "verified".
+ *   verified     state exchange or a partner we curated by hand, where the
+ *                employer is a registered entity.
  *
  * WHY THIS FILE EXISTS: students are the demographic fraudsters aim at, and
  * this board aggregates two things fraudsters already use — open Telegram
@@ -163,7 +167,7 @@ const SOURCE_TIER = {
   enbek: 'official',
   hh_kz: 'moderated',
   hh: 'moderated',
-  partner: 'moderated',
+  partner: 'official',    // paid / hand-curated direct employers
   telegram_career: 'open',
   telegram: 'open',
   community: 'community',
@@ -221,7 +225,10 @@ function assessTrust(job) {
     return { level: 'verified', flags: [], reasons: ['state employment exchange, employer is a registered entity'] };
   }
   if (tier === 'moderated') {
-    return { level: 'verified', flags: [], reasons: ['moderated job board with a named employer'] };
+    // Deliberately NOT 'verified'. 99% of this board is hh.kz with a company
+    // name, so calling that verified would badge everything and mean nothing —
+    // and would claim a check we never ran.
+    return { level: 'moderated', flags: [], reasons: ['moderated job board, employer is named but not independently checked'] };
   }
   return { level: 'unverified', flags: [], reasons: ['open channel post; employer not independently confirmed'] };
 }
@@ -231,9 +238,12 @@ function isBlocked(job) {
   return assessTrust(job).level === 'blocked';
 }
 
-const TRUST_LEVELS = ['blocked', 'caution', 'community', 'unverified', 'verified'];
+const TRUST_LEVELS = ['blocked', 'caution', 'community', 'unverified', 'moderated', 'verified'];
+
+/** Levels where somebody identifiable stands behind the listing. */
+const TRUSTED_LEVELS = ['moderated', 'verified'];
 
 module.exports = {
   assessTrust, isBlocked, hasNamedEmployer, sourceTier,
-  TRUST_LEVELS, HARD, SOFT,
+  TRUST_LEVELS, TRUSTED_LEVELS, HARD, SOFT,
 };

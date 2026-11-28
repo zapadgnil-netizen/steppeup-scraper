@@ -153,7 +153,7 @@ const LEGIT = [
       source: 'hh_kz', company: 'Банк ЦентрКредит', title: 'Специалист по ипотеке',
       description: 'Обязанности: консультирование клиентов. Мы предлагаем обучение с нуля, график 5/2, оформление по ТК РК.',
     },
-    level: 'verified',
+    level: 'moderated',
   },
   {
     label: 'hh listing with a brand name and no legal form',
@@ -161,7 +161,7 @@ const LEGIT = [
       source: 'hh_kz', company: 'Kaspi.kz', title: 'Стажёр в поддержку',
       description: 'Стажировка для студентов, гибкий график, оплачиваемая.',
     },
-    level: 'verified',
+    level: 'moderated',
   },
   {
     label: 'telegram post from a university career channel',
@@ -212,7 +212,7 @@ test('a salary quoted per month is not an income promise', () => {
     source: 'hh_kz', company: 'ТОО Логистика', title: 'Кладовщик',
     description: 'Заработная плата от 250 000 тг в месяц, официальное трудоустройство.',
   });
-  assert.equal(res.level, 'verified');
+  assert.equal(res.level, 'moderated');
   assert.deepEqual(res.flags, []);
 });
 
@@ -235,6 +235,16 @@ test('hasNamedEmployer rejects normalize.js placeholders', () => {
   assert.equal(hasNamedEmployer('Magnum'), true);
 });
 
+test('a moderated board is never reported as verified', () => {
+  // 99% of the live board is hh.kz with a company name. If that counted as
+  // "verified" the badge would be on everything and inform nobody — and it
+  // would claim a check nobody ran.
+  const hh = assessTrust({ source: 'hh_kz', company: 'ТОО Ритейл', title: 'Продавец', description: 'График 5/2.' });
+  const enbek = assessTrust({ source: 'enbek_kz', company: 'ТОО Ритейл', title: 'Продавец', description: 'График 5/2.' });
+  assert.equal(hh.level, 'moderated');
+  assert.equal(enbek.level, 'verified');
+});
+
 test('source tiers map to the right trust ceiling', () => {
   assert.equal(sourceTier('enbek_kz'), 'official');
   assert.equal(sourceTier('hh_kz'), 'moderated');
@@ -246,5 +256,5 @@ test('source tiers map to the right trust ceiling', () => {
 test('assessTrust tolerates a bare DB row with missing fields', () => {
   assert.doesNotThrow(() => assessTrust({}));
   assert.doesNotThrow(() => assessTrust(null));
-  assert.equal(assessTrust({ source: 'hh_kz', company: 'ТОО Тест', title: 'Менеджер' }).level, 'verified');
+  assert.equal(assessTrust({ source: 'hh_kz', company: 'ТОО Тест', title: 'Менеджер' }).level, 'moderated');
 });
