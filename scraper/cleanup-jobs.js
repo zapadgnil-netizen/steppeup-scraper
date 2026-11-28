@@ -25,6 +25,7 @@
 const { createHttp } = require('./lib/http');
 const filter = require('./lib/filter');
 const normalize = require('./lib/normalize');
+const trust = require('./lib/trust');
 const { createDb } = require('./lib/db');
 const { createHealth, notify, writeStepSummary, evaluateBoardCount } = require('./lib/health');
 
@@ -143,7 +144,7 @@ async function main() {
     const ttl = src.ttlDays || DEFAULT_TTL_DAYS;
     const cutoff = new Date(Date.now() - ttl * 864e5).toISOString();
     const { data: rows, error } = await client.from('jobs')
-      .select('id, source_id, source_url, title')
+      .select('id, source_id, source_url, title, company, description')
       .eq('status', 'inactive').eq('source', src.name).gte('posted_at', cutoff)
       .limit(HEAL_LIMIT);
     if (error || !rows || !rows.length) continue;
@@ -153,6 +154,7 @@ async function main() {
       // Never resurrect something today's rules would reject — that would undo
       // the garbage sweep every night.
       if (normalize.validateJob(row) ||
+          trust.isBlocked(row) ||
           filter.studentRejectReason(row.title, '', [], { structuredEntry: filter.STRUCTURED_SOURCES.includes(src.name) })) continue;
       let verdict;
       try { verdict = await src.verify(ctx, row); } catch (_e) { verdict = 'unknown'; }
@@ -188,8 +190,12 @@ async function main() {
       for (const row of rows || []) {
         if (EXEMPT_SOURCES.includes(row.source)) continue;
         const structuredEntry = filter.STRUCTURED_SOURCES.includes(row.source);
+        // The fraud screen runs here too: rows that predate lib/trust.js are
+        // still on the board, and a scam listing does not get grandfathered.
+        const assessment = trust.assessTrust(row);
         const reason = normalize.validateJob(row) ||
-          filter.studentRejectReason(row.title, row.description || '', [], { structuredEntry });
+          filter.studentRejectReason(row.title, row.description || '', [], { structuredEntry }) ||
+          (assessment.level === 'blocked' ? 'fraud:' + assessment.flags[0] : null);
         if (reason) { bad.push(row.id); reasons[reason] = (reasons[reason] || 0) + 1; }
       }
       const ratio = rows.length ? bad.length / rows.length : 0;
