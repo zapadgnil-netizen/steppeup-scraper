@@ -159,7 +159,8 @@ async function main() {
     acc[lvl] = (acc[lvl] || 0) + 1; return acc;
   }, {});
   log('\n── Trust ────────────────────────────────');
-  for (const lvl of ['verified', 'unverified', 'community', 'caution']) {
+  // Every level the screen can return, so the lines always add up to TOTAL.
+  for (const lvl of trust.TRUST_LEVELS.filter((l) => l !== 'blocked')) {
     if (trustTotals[lvl]) log(`  ${lvl.padEnd(16)} ${String(trustTotals[lvl]).padStart(4)} jobs`);
   }
 
